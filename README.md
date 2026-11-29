@@ -1,282 +1,299 @@
-# 🚀 High-Availability 3-Tier Web Application Architecture on AWS
+# AWS 3-Tier Highly Available Web Application
 
-[![AWS](https://img.shields.io/badge/AWS-Cloud-232F3E?logo=amazon-aws&logoColor=white)](https://aws.amazon.com/)
-[![VPC](https://img.shields.io/badge/Amazon-VPC-8C4FFF?logo=amazon-aws&logoColor=white)](https://aws.amazon.com/vpc/)
-[![EC2](https://img.shields.io/badge/Amazon-EC2-FF9900?logo=amazon-ec2&logoColor=white)](https://aws.amazon.com/ec2/)
-[![RDS](https://img.shields.io/badge/Amazon-RDS%20MySQL-527FFF?logo=amazon-rds&logoColor=white)](https://aws.amazon.com/rds/)
-[![ALB](https://img.shields.io/badge/AWS-Elastic%20Load%20Balancing-8C4FFF?logo=amazon-aws&logoColor=white)](https://aws.amazon.com/elasticloadbalancing/)
-[![Auto Scaling](https://img.shields.io/badge/AWS-Auto%20Scaling-FF9900?logo=amazon-aws&logoColor=white)](https://aws.amazon.com/autoscaling/)
-[![Route 53](https://img.shields.io/badge/Amazon-Route%2053-8C4FFF?logo=amazon-route53&logoColor=white)](https://aws.amazon.com/route53/)
-[![ACM](https://img.shields.io/badge/AWS-Certificate%20Manager-43B02A?logo=amazon-aws&logoColor=white)](https://aws.amazon.com/certificate-manager/)
-[![Node.js](https://img.shields.io/badge/Node.js-16.x-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Nginx](https://img.shields.io/badge/Nginx-Reverse%20Proxy-009639?logo=nginx&logoColor=white)](https://nginx.org/)
+<div align="center">
 
----
+![AWS](https://img.shields.io/badge/AWS-232F3E?style=for-the-badge&logo=amazon-aws&logoColor=FF9900)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Nginx](https://img.shields.io/badge/Nginx-009639?style=for-the-badge&logo=nginx&logoColor=white)
 
-## 📌 Project Overview
+**A production-style, fault-tolerant 3-tier application deployed on AWS across multiple Availability Zones.**
 
-This repository contains the end-to-end implementation and deployment architecture for a **production-ready, fault-tolerant, scalable, and secure 3-Tier Web Application deployed on Amazon Web Services (AWS)** across multiple Availability Zones in the **ap-south-1 (Mumbai)** region.
+[Architecture](#architecture) · [AWS Resources](#aws-resource-map) · [Local Setup](#local-development) · [Deployment](#deployment-guide) · [Screenshots](#screenshots) · [Author](#author)
 
-The application decouples the presentation, logic, and data layers into isolated network tiers, adhering to the **AWS Well-Architected Framework** for security, high availability, and operational excellence.
+</div>
 
 ---
 
-## 🏗 Architecture Overview
+## Overview
 
-```
-                                    ┌────────────────────────┐
-                                    │    Internet Clients    │
-                                    └───────────┬────────────┘
-                                                │
-                                    ┌───────────▼────────────┐
-                                    │     Route 53 / ACM     │
-                                    │ project.kunalcloud.shop│
-                                    └───────────┬────────────┘
-                                                │ HTTPS :443
-                                    ┌───────────▼────────────┐
-                                    │   External Web ALB     │
-                                    └─────┬────────────┬─────┘
-                                          │            │
-            ┌─────────────────────────────┼────────────┼─────────────────────────────┐
-            │                             │            │                             │
-    ┌───────▼──────────────────────────┐  │    ┌───────▼──────────────────────────┐  │
-    │  Public Subnet 1 (ap-south-1a)   │  │    │  Public Subnet 2 (ap-south-1b)   │  │
-    │  ┌─────────────────────────────┐ │  │    │  ┌─────────────────────────────┐ │  │
-    │  │ Web Server (React + Nginx)  │ │  │    │  │ Web Server (React + Nginx)  │ │  │
-    │  │ [Auto Scaling Group]        │ │  │    │  │ [Auto Scaling Group]        │ │  │
-    │  └──────────────┬──────────────┘ │  │    │  └──────────────┬──────────────┘ │  │
-    └─────────────────┼────────────────┘  │    └─────────────────┼────────────────┘  │
-                      └───────────────────┼──────────────────────┘                   │
-                                          │                                          │
-                               ┌──────────▼──────────┐                               │
-                               │  Internal App ALB   │                               │
-                               └────┬─────────────┬──┘                               │
-                                    │             │                                  │
-    ┌───────────────────────────────┼─────────────┼───────────────────────────────┐  │
-    │                               │             │                               │  │
-    │  Private App Subnet 1         │             │  Private App Subnet 2         │  │
-    │  ┌──────────────────────────┐ │             │  ┌──────────────────────────┐ │  │
-    │  │ Node.js Backend (PM2)    │◄┘             └─►│ Node.js Backend (PM2)    │ │  │
-    │  │ Port 4000 [App ASG]      │                  │ Port 4000 [App ASG]      │ │  │
-    │  └──────────────┬───────────┘                  └──────────┬───────────────┘ │  │
-    └─────────────────┼─────────────────────────────────────────┼─────────────────┘  │
-                      └─────────────────────┬───────────────────┘                    │
-                                            │ MySQL :3306                            │
-    ┌───────────────────────────────────────┼─────────────────────────────────────┐  │
-    │                                       │                                     │  │
-    │  Private DB Subnet 1                  ▼         Private DB Subnet 2         │  │
-    │  ┌────────────────────────────────────────────────────────────────────────┐ │  │
-    │  │                   Amazon RDS MySQL Multi-AZ Cluster                    │ │  │
-    │  └────────────────────────────────────────────────────────────────────────┘ │  │
-    └─────────────────────────────────────────────────────────────────────────────┘  │
-                                    CUSTOM VPC (192.168.0.0/16)                      │
+This project demonstrates how to design, deploy, secure, and scale a complete web application in AWS. It separates the presentation, application, and database layers while using load balancing, Auto Scaling, private networking, and managed database services to improve availability and fault tolerance.
+
+The implementation uses a React web tier, a Node.js and Express API tier, and Amazon RDS for MySQL. Public internet traffic enters through an external Application Load Balancer, while backend traffic remains on private application subnets.
+
+## Architecture
+
+<div align="center">
+
+![AWS 3-Tier Architecture](archicture-diagram/archicture-diagram.png)
+
+</div>
+
+```text
+                    Internet
+                       |
+              Route 53 + ACM
+                       |
+             Internet-facing ALB
+                       |
+          -------------------------
+          |                       |
+     Public Subnet AZ-1     Public Subnet AZ-2
+          |                       |
+       Web ASG  ----------------> Web ASG
+       React + Nginx
+                |
+         Internal ALB
+                |
+          -------------------------
+          |                       |
+     Private App Subnet     Private App Subnet
+          |                       |
+       App ASG  ----------------> App ASG
+         Node.js + PM2
+                |
+          -------------------------
+          |                       |
+     Private DB Subnet      Private DB Subnet
+                      |
+               Amazon RDS MySQL
+                Multi-AZ
 ```
 
-![AWS 3-Tier Architecture Diagram](archicture-diagram/archicture-diagram.png)
+## Key Features
 
----
+- **Multi-AZ high availability** for web, application, and database tiers
+- **Horizontal scaling** through separate Web and Application Auto Scaling Groups
+- **Layer-specific security groups** with least-privilege traffic paths
+- **Private application and database subnets** with no public database access
+- **Secure EC2 administration** through AWS Systems Manager Session Manager
+- **HTTPS support** using Route 53 and AWS Certificate Manager
+- **Health checks** for Application Load Balancers and EC2 targets
+- **Amazon SNS notifications** for infrastructure events and scaling activity
+- **Responsive React interface** with transaction and system-health views
 
-## 🏛️ Tier Breakdown
+## AWS Resource Map
 
-### 1. Presentation Tier (Web Tier)
-* **Frontend**: Responsive modern UI built with React.js.
-* **Web Server / Reverse Proxy**: Nginx routing static assets and proxying `/api/*` traffic internally to the App Load Balancer.
-* **Load Balancer**: Internet-facing Application Load Balancer (ALB) terminating HTTPS/SSL traffic.
-* **Scalability**: Web Auto Scaling Group (`Web-ASG`) scaling instances dynamically based on traffic demand.
-* **Domain & Security**: Custom domain routing via **Route 53** (`project.kunalcloud.shop`) secured with an **AWS Certificate Manager (ACM)** SSL/TLS certificate.
+| Layer | AWS resources | Responsibility |
+|---|---|---|
+| DNS and TLS | Route 53, ACM | Public DNS, certificate validation, HTTPS |
+| Presentation | External ALB, Web ASG, EC2, Nginx | Serves React assets and routes API requests |
+| Application | Internal ALB, App ASG, EC2, Node.js, PM2 | Runs the REST API and business logic |
+| Data | RDS for MySQL, DB subnet group | Stores transactions in a private, Multi-AZ database |
+| Operations | IAM, Systems Manager, CloudWatch, SNS | Access control, monitoring, alerts, and maintenance |
 
-### 2. Logic Tier (Application Tier)
-* **Backend**: Node.js & Express RESTful API running on port `4000`.
-* **Process Management**: Managed by **PM2** for background daemonization, automatic restarts, and log management.
-* **Internal Load Balancer**: Private Application Load Balancer (`app-internal-alb`) distributing traffic only from the Web Tier to backend instances.
-* **Scalability**: App Auto Scaling Group (`App-ASG`) handling backend computing load.
-* **Security & Access**: Deployed inside private subnets without public IPs. Managed securely via **AWS Systems Manager (SSM) Session Manager**, removing the need for open SSH ports or Bastion Jump hosts.
+## Technology Stack
 
-### 3. Data Tier (Database Tier)
-* **Database Engine**: Amazon RDS MySQL (Community Edition).
-* **High Availability**: Multi-AZ deployment across dedicated isolated database subnets (`DB1` and `DB2`).
-* **Security**: Public accessibility disabled; only accepts inbound TCP port 3306 traffic originating strictly from the `App-SG` Security Group.
+| Area | Technologies |
+|---|---|
+| Cloud | Amazon VPC, EC2, ALB, ASG, RDS, ACM, Route 53, IAM, SSM, S3, CloudWatch, SNS |
+| Frontend | React 18, React Router, Styled Components, CSS |
+| Backend | Node.js, Express, mysql2, CORS, Body Parser |
+| Web server | Nginx |
+| Process management | PM2 |
+| Runtime | Amazon Linux 2023, Node.js 16 |
 
----
+## Repository Structure
 
-## 🔒 Network & Security Architecture
-
-| Security Group | Inbound Rules | Source | Purpose |
-|---|---|---|---|
-| **WebALB-SG** | HTTP (80), HTTPS (443) | `0.0.0.0/0` (Internet) | Allows public client access |
-| **Web-SG** | HTTP (80), HTTPS (443) | `WebALB-SG` | Restricts web instances to traffic from Web ALB |
-| **AppALB-SG** | HTTP (80) | `Web-SG` | Internal load balancer accepting traffic only from Web Tier |
-| **App-SG** | Custom TCP (4000) | `AppALB-SG` | Allows Node.js application traffic from App ALB |
-| **Database-SG** | MySQL TCP (3306) | `App-SG` | Restricts database access strictly to App Tier servers |
-
----
-
-## 📂 Repository Structure
-
-```tree
-├── 3-Tier Architecture Application Steps.txt  # Detailed execution & provisioning steps
-├── install.sh                                # Dependency installation automation script
-├── nginx.conf                                # Nginx reverse proxy configuration
-├── error.txt                                 # Troubleshooting notes & solutions
-├── .gitignore                                # Git ignore rules
-│
-├── app-tier/                                 # Backend Node.js Application
-│   ├── DbConfig.js                           # RDS Database connection configuration
-│   ├── TransactionService.js                 # Transaction business logic & queries
-│   ├── index.js                              # Express app entrypoint & API routes
-│   └── package.json                          # Backend dependencies & scripts
-│
-├── web-tier/                                 # Frontend React Application
-│   ├── public/                               # Public assets & index.html
-│   ├── src/                                  # React components, state & styles
-│   └── package.json                          # Frontend dependencies & build scripts
-│
-├── archicture-diagram/                       # Architecture visual assets
-│   └── archicture-diagram.png                # Full cloud architecture diagram
-│
-└── screenshots/                              # Visual proof of deployment & services
-    ├── 01-vpc-subnets-configuration.png      # VPC Subnet distribution across AZs
-    ├── 02-iam-role-ssm-policy.png            # IAM Role for SSM Session Manager
-    ├── 03-rds-mysql-database-setup.png       # RDS MySQL instance & private endpoint
-    ├── 04-auto-scaling-groups.png            # Web & App Auto Scaling Groups
-    ├── 05-acm-ssl-certificate.png            # ACM SSL/TLS certificate validation
-    ├── 06-route53-dns-records.png            # Route 53 DNS records & ALB alias
-    ├── 07-amazon-sns-alerts.png              # SNS Topic & email subscription
-    ├── 08-ec2-running-instances.png          # Fleet of running EC2 instances
-    └── 09-live-application-output.png        # Live running 3-Tier web application
+```text
+.
+├── app-tier/                   # Express REST API
+│   ├── DbConfig.js             # Database connection configuration
+│   ├── TransactionService.js   # MySQL transaction operations
+│   ├── index.js                # API routes and server startup
+│   └── package.json
+├── web-tier/                   # React application
+│   ├── public/
+│   ├── src/
+│   └── package.json
+├── screenshots/                # Deployment evidence
+├── archicture-diagram/         # Architecture diagram
+├── 3-Tier Architecture Application Steps.txt
+├── install.sh                 # NVM installer used during EC2 setup
+├── nginx.conf                 # Nginx reverse proxy configuration
+├── error.txt                  # Troubleshooting notes
+└── LICENSE
 ```
 
----
+## Network and Security
 
-## 🛠️ Step-by-Step Deployment Guide
+| Security group | Allowed inbound traffic | Source |
+|---|---|---|
+| Web ALB | HTTP 80, HTTPS 443 | Internet |
+| Web tier | HTTP 80 | Web ALB security group |
+| Internal App ALB | HTTP 80 | Web tier security group |
+| Application tier | TCP 4000 | App ALB security group |
+| Database tier | MySQL 3306 | Application tier security group |
 
-### Phase 1: Custom VPC & Networking Setup
-1. Create a custom VPC with CIDR `192.168.0.0/16`.
-2. Configure **6 Subnets** across 2 Availability Zones (`ap-south-1a` and `ap-south-1b`):
-   - **Public Subnets (2)**: `public1`, `public2` (Internet Gateway attached).
-   - **Private App Subnets (2)**: `APP1`, `APP2` (NAT Gateway routed for outbound updates).
-   - **Private DB Subnets (2)**: `DB1`, `DB2` (Completely isolated).
-3. Create 5 chained Security Groups (`WebALB-SG`, `Web-SG`, `AppALB-SG`, `App-SG`, `Database-SG`).
+- Public access is disabled for RDS.
+- EC2 instances in private subnets do not require an SSH port.
+- Database credentials should be supplied through environment variables or AWS Secrets Manager.
+- The repository is for learning and demonstration; rotate every credential before deployment and restrict IAM permissions to the minimum required.
 
-### Phase 2: IAM Role & S3 Storage
-1. Create an IAM Role (`3-tier-role`) with `AmazonEC2RoleforSSM` / necessary policies for secure EC2 management without open SSH ports.
-2. Create an Amazon S3 bucket to store application source code and deployment scripts.
+## API
 
-### Phase 3: Amazon RDS MySQL Database Tier
-1. Create a DB Subnet Group (`tier-Subnet-Group`) containing `DB1` and `DB2` subnets.
-2. Launch a MySQL DB instance (`my3tierdb`) inside the custom VPC with `Public Access = Disabled` and attached to `Database-SG`.
-3. Update `app-tier/DbConfig.js` with RDS hostname endpoint, username, and password credentials.
+The Express service runs on port `4000`.
 
-### Phase 4: Application Tier Deployment
-1. Launch an Amazon Linux 2023 EC2 instance (`App-Server`) in `APP1` private subnet with `3-tier-role`.
-2. Connect securely using **AWS Systems Manager (SSM) Session Manager**.
-3. Install MySQL client, Node.js 16 (via NVM), and PM2:
-   ```bash
-   sudo dnf install -y mariadb105
-   # Initialize database table and records
-   mysql -h <rds-endpoint> -u admin -p
-   ```
-4. Deploy the Node.js backend with PM2:
-   ```bash
-   cd /home/ec2-user/app-tier
-   npm install
-   pm2 start index.js
-   pm2 startup
-   ```
-5. Create Target Group (`App-TG` on port 4000, health check `/health`).
-6. Create an **Internal Application Load Balancer** (`app-internal-alb`) in private subnets routing to `App-TG`.
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Load balancer health check |
+| `POST` | `/transaction` | Create a transaction |
+| `GET` | `/transaction` | List all transactions |
+| `DELETE` | `/transaction` | Delete all transactions |
+| `GET` | `/transaction/id` | Get a transaction by ID |
+| `DELETE` | `/transaction/id` | Delete a transaction by ID |
 
-### Phase 5: Web Tier Deployment
-1. Launch an Amazon Linux 2023 EC2 instance (`Web-Server`) in `public1` subnet.
-2. Build React frontend and install Nginx:
-   ```bash
-   cd ~/web-tier
-   npm install && npm run build
-   sudo dnf install -y nginx
-   ```
-3. Configure `/etc/nginx/nginx.conf` with the internal ALB DNS name for API reverse proxying:
-   ```nginx
-   location /api/ {
-       proxy_pass http://<internal-app-alb-dns>:80/;
-   }
-   ```
-4. Start and enable Nginx:
-   ```bash
-   sudo systemctl restart nginx
-   sudo chkconfig nginx on
-   ```
-5. Create Target Group (`Web-TG` on port 80) and deploy an **Internet-Facing ALB** (`app-external-alb`).
+Example:
 
-### Phase 6: Domain, SSL (ACM), & Route 53
-1. Request a public wildcard SSL certificate (`*.kunalcloud.shop`) in **AWS Certificate Manager (ACM)**.
-2. Validate domain ownership via DNS records in **Route 53**.
-3. Add HTTPS (443) listener to the External ALB with the issued ACM SSL certificate.
-4. Create an **A (Alias)** record in Route 53 pointing `project.kunalcloud.shop` to the external ALB.
+```bash
+curl -X POST http://localhost:4000/transaction \
+  -H "Content-Type: application/json" \
+  -d '{"amount":400,"desc":"awsbill"}'
+```
 
-### Phase 7: Auto Scaling & High Availability
-1. Create AMIs from configured `Web-Server` and `App-Server`.
-2. Create Launch Templates (`Web-LT`, `App-LT`).
-3. Deploy Auto Scaling Groups (`Web-ASG` and `App-ASG`) with target tracking CPU utilization policies across both Availability Zones.
-4. Set up Amazon SNS alerts (`Project-1-Topic`) for autoscaling notifications.
+## Local Development
 
----
+### Prerequisites
 
-## 🔧 Troubleshooting & Key Fixes
+- Node.js 16 or later
+- npm
+- A local or accessible MySQL database
 
-> [!NOTE]
-> **MySQL Client Driver Compatibility**:
-> When running Node.js 16+ on Amazon Linux 2023 with MySQL 8.x authentication plugins, the legacy `mysql` driver can trigger authentication handshake errors. Upgraded to `mysql2`:
-> ```bash
-> npm uninstall mysql
-> npm install mysql2
-> ```
-> Updated `app-tier/TransactionService.js` to require `mysql2`.
+### 1. Start the API
 
----
+```bash
+cd app-tier
+npm install
 
-## 📸 Deployment Verification & Screenshots
+export DB_HOST="localhost"
+export DB_USER="<database-user>"
+export DB_PWD="<database-password>"
+export DB_DATABASE="webappdb"
 
-### 1. VPC & Subnet Configuration (Multi-AZ)
-![VPC Subnets](screenshots/01-vpc-subnets-configuration.png)
+npm start
+```
 
-### 2. IAM Role & SSM Session Manager Access
-![IAM Role](screenshots/02-iam-role-ssm-policy.png)
+Create the required table:
 
-### 3. Amazon RDS MySQL Database Setup
-![RDS Database](screenshots/03-rds-mysql-database-setup.png)
+```sql
+CREATE DATABASE IF NOT EXISTS webappdb;
+USE webappdb;
 
-### 4. Auto Scaling Groups (Web & App Tiers)
-![Auto Scaling Groups](screenshots/04-auto-scaling-groups.png)
+CREATE TABLE IF NOT EXISTS transactions (
+  id INT NOT NULL AUTO_INCREMENT,
+  amount DECIMAL(10,2),
+  description VARCHAR(100),
+  PRIMARY KEY (id)
+);
+```
 
-### 5. AWS Certificate Manager (ACM) SSL Certificate
-![ACM Certificate](screenshots/05-acm-ssl-certificate.png)
+Verify the API:
 
-### 6. Amazon Route 53 DNS Configuration
-![Route 53](screenshots/06-route53-dns-records.png)
+```bash
+curl http://localhost:4000/health
+```
 
-### 7. Amazon SNS Notification Subscription
-![SNS Alerts](screenshots/07-amazon-sns-alerts.png)
+### 2. Start the React application
 
-### 8. Running Fleet of EC2 Instances
-![EC2 Instances](screenshots/08-ec2-running-instances.png)
+```bash
+cd web-tier
+npm install
+npm start
+```
 
-### 9. Live 3-Tier Application Dashboard
-![Live Application](screenshots/09-live-application-output.png)
+The React development server normally starts at `http://localhost:3000`. For production, run:
 
----
+```bash
+npm run build
+```
 
-## 👨‍💻 Author
+> The current Nginx configuration proxies `/api/` to an internal Application Load Balancer. Replace that DNS name in `nginx.conf` before deployment.
 
-**Kunal Jadhav**
+## Deployment Guide
 
-* 🌐 **Portfolio**: [kunalcloud.shop](https://kunalcloud.shop)
-* 🐙 **GitHub**: [@devkunaljadhav](https://github.com/devkunaljadhav)
-* 💼 **LinkedIn**: [Kunal Jadhav](https://www.linkedin.com/in/devkunaljadhav)
-* 📧 **Email**: [kunaljadhav1625@gmail.com](mailto:kunaljadhav1625@gmail.com)
+The repository includes detailed console instructions in [3-Tier Architecture Application Steps.txt](3-Tier%20Architecture%20Application%20Steps.txt).
 
----
+### Deployment sequence
 
-## 📜 License
+1. Create a VPC with public and private subnets in two Availability Zones.
+2. Create separate security groups for the external ALB, web tier, internal ALB, app tier, and database tier.
+3. Create an EC2 IAM instance role with only the required SSM and operational permissions.
+4. Create an RDS DB subnet group and launch private Amazon RDS for MySQL.
+5. Initialize the `webappdb` database and `transactions` table.
+6. Deploy the Express application on private EC2 instances and register them with an internal ALB.
+7. Build the React application, configure Nginx, and deploy it behind an internet-facing ALB.
+8. Create Launch Templates and Web/App Auto Scaling Groups in both public and private subnets.
+9. Add an ACM certificate and HTTPS listener to the external ALB.
+10. Add a Route 53 alias record that points your domain to the external ALB.
+11. Configure CloudWatch metrics and SNS notifications.
 
-This project is licensed under the MIT License - feel free to use it for learning and demonstration purposes.
+### App-tier startup
+
+```bash
+cd /home/ec2-user/app-tier
+npm install
+npm install -g pm2
+pm2 start index.js --name 3-tier-api
+pm2 startup
+pm2 save
+```
+
+### Web-tier startup
+
+```bash
+cd /home/ec2-user/web-tier
+npm install
+npm run build
+
+sudo dnf install -y nginx
+sudo cp /path/to/nginx.conf /etc/nginx/nginx.conf
+sudo systemctl restart nginx
+sudo systemctl enable nginx
+```
+
+## Health and Validation
+
+- Web tier: `http://<public-alb-dns>/`
+- Web Nginx health: `http://<public-alb-dns>/health`
+- App tier: `http://<internal-alb-dns>/health`
+- App API: `http://<internal-alb-dns>/transaction`
+
+Use each load balancer health check before validating Auto Scaling and DNS.
+
+## Screenshots
+
+| VPC and subnets | IAM and SSM | RDS |
+|---|---|---|
+| ![VPC](screenshots/01-vpc-subnets-configuration.png) | ![IAM](screenshots/02-iam-role-ssm-policy.png) | ![RDS](screenshots/03-rds-mysql-database-setup.png) |
+
+| Auto Scaling | ACM | Route 53 |
+|---|---|---|
+| ![ASG](screenshots/04-auto-scaling-groups.png) | ![ACM](screenshots/05-acm-ssl-certificate.png) | ![DNS](screenshots/06-route53-dns-records.png) |
+
+| SNS | EC2 | Live application |
+|---|---|---|
+| ![SNS](screenshots/07-amazon-sns-alerts.png) | ![EC2](screenshots/08-ec2-running-instances.png) | ![Application](screenshots/09-live-application-output.png) |
+
+## Author
+
+<div align="center">
+
+### **Kunal Jadhav**
+
+[![Portfolio](https://img.shields.io/badge/Portfolio-kunalcloud.shop-FF9900?style=for-the-badge)](https://kunalcloud.shop/)
+[![GitHub](https://img.shields.io/badge/GitHub-devkunaljadhav-181717?style=for-the-badge&logo=github)](https://github.com/devkunaljadhav)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Kunal_Jadhav-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/devkunaljadhav)
+[![Email](https://img.shields.io/badge/Email-Contact-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:kunaljadhav1625@gmail.com)
+
+</div>
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+<div align="center">
+
+If you found this project useful, consider giving it a ⭐ on GitHub.
+
+</div>
